@@ -7,11 +7,6 @@
 (function () {
 	'use strict';
 
-	if (typeof THREE === 'undefined' || typeof gsap === 'undefined') {
-		console.error('Mundus Novus: Three.js and GSAP are required.');
-		return;
-	}
-
 	var CFG = window.MN_CONFIG || {};
 	var ASSETS = CFG.assets || {
 		orb: 'https://thepkfarms.com/wp-content/uploads/2026/04/IMG_5328.png',
@@ -448,7 +443,11 @@
 		/* ------------------------------------------------- scene ------- */
 		setupScene: function () {
 			var canvas = this.el['mn-canvas'];
-			this.renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
+			try {
+				this.renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false });
+			} catch (e) {
+				throw new Error('WebGL is not available in this browser or device, so the 3D world cannot render');
+			}
 			var isMobile = /Mobi|Android/i.test(navigator.userAgent);
 			this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
 			this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1263,9 +1262,101 @@
 		obj.position.sub(center);
 	}
 
+	/* ==================================================================== *
+	 * BOOTSTRAP — the Law of Healing applied to the code itself.
+	 *
+	 * If an optimizer, combiner, or blocker kept Three.js / GSAP from
+	 * loading in order, fetch them ourselves. If that also fails, tell the
+	 * visitor plainly instead of leaving an eternal loading veil.
+	 * ==================================================================== */
+	var CDN = {
+		three: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+		gltf: 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+		gsap: 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js'
+	};
+
+	function loadScript(src, done) {
+		var s = document.createElement('script');
+		s.src = src;
+		s.async = false;
+		s.onload = function () { done(true); };
+		s.onerror = function () { done(false); };
+		document.head.appendChild(s);
+	}
+
+	function showFatal(message) {
+		var veil = document.getElementById('mn-loader');
+		if (!veil) { return; }
+		veil.classList.remove('mn-hidden');
+		veil.style.opacity = '1';
+		veil.innerHTML =
+			'<div class="mn-loader-orb" style="animation:none;filter:grayscale(0.7);"></div>' +
+			'<p style="max-width:420px;text-align:center;text-transform:none;letter-spacing:normal;font-size:0.95rem;line-height:1.6;">' +
+			message + '</p>';
+		var live = document.getElementById('mn-announcer');
+		if (live) { live.textContent = message; }
+	}
+
+	function ensureLibraries(done) {
+		var steps = [];
+		if (typeof THREE === 'undefined') { steps.push(CDN.three); }
+
+		function loadChain(list, i) {
+			if (i >= list.length) {
+				// THREE may have just arrived; GLTFLoader and GSAP next.
+				var rest = [];
+				if (typeof THREE !== 'undefined' && typeof THREE.GLTFLoader !== 'function') { rest.push(CDN.gltf); }
+				if (typeof gsap === 'undefined') { rest.push(CDN.gsap); }
+				if (!rest.length) { return done(); }
+				var pending = rest.length;
+				rest.forEach(function (src) {
+					loadScript(src, function () {
+						pending -= 1;
+						if (pending === 0) { done(); }
+					});
+				});
+				return;
+			}
+			loadScript(list[i], function () { loadChain(list, i + 1); });
+		}
+		loadChain(steps, 0);
+	}
+
+	function start() {
+		ensureLibraries(function () {
+			if (typeof THREE === 'undefined' || typeof gsap === 'undefined') {
+				showFatal(
+					'The universe could not wake: a required library (' +
+					(typeof THREE === 'undefined' ? 'Three.js' : 'GSAP') +
+					') was blocked from loading. If you run a caching or optimization plugin ' +
+					'(e.g. SiteGround Speed Optimizer), exclude this page from JavaScript ' +
+					'combining/deferring and reload.'
+				);
+				return;
+			}
+			try {
+				App.init();
+			} catch (e) {
+				showFatal('The universe could not wake: ' + (e && e.message ? e.message : 'unexpected error') + '.');
+				if (window.console && console.error) { console.error('Mundus Novus init failed:', e); }
+			}
+		});
+
+		// Watchdog: if nothing has claimed the stage after 20 s, say why.
+		setTimeout(function () {
+			if (App.state === 'loading') {
+				showFatal(
+					'The universe is taking unusually long to wake. Check the browser console ' +
+					'for blocked scripts, and make sure this page is excluded from JavaScript ' +
+					'optimization in your caching plugin.'
+				);
+			}
+		}, 20000);
+	}
+
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', function () { App.init(); });
+		document.addEventListener('DOMContentLoaded', start);
 	} else {
-		App.init();
+		start();
 	}
 })();

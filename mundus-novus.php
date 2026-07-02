@@ -3,7 +3,7 @@
  * Plugin Name:       Mundus Novus
  * Plugin URI:        https://thepkfarms.com
  * Description:       A living 3D ecosystem. Visitors click the Orb, choose a language, receive a Seed (lagniappe), hatch a Nexus, customize it, and submit it to the ever-growing membrane.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Author:            The PK Farms
  * License:           GPL-2.0-or-later
  * Text Domain:       mundus-novus
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MN_VERSION', '1.0.0' );
+define( 'MN_VERSION', '1.0.1' );
 define( 'MN_PLUGIN_FILE', __FILE__ );
 define( 'MN_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MN_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -57,6 +57,14 @@ final class Mundus_Novus {
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 		add_action( 'wp_footer', array( $this, 'maybe_enqueue_assets' ), 5 );
+
+		// Keep optimizers' hands off the 3D stack: SiteGround Optimizer
+		// combine/minify/defer and Cloudflare Rocket Loader both break the
+		// strict THREE → GLTFLoader → GSAP → app load order.
+		add_filter( 'sgo_js_minify_exclude', array( $this, 'exclude_script_handles' ) );
+		add_filter( 'sgo_javascript_combine_exclude', array( $this, 'exclude_script_handles' ) );
+		add_filter( 'sgo_js_async_exclude', array( $this, 'exclude_script_handles' ) );
+		add_filter( 'script_loader_tag', array( $this, 'protect_script_tags' ), 10, 2 );
 
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ) );
 		add_action( 'admin_post_mn_moderate', array( $this, 'handle_moderation' ) );
@@ -234,6 +242,17 @@ final class Mundus_Novus {
 			'assets'  => self::ASSETS,
 			'version' => MN_VERSION,
 		) );
+	}
+
+	public function exclude_script_handles( $exclude ) {
+		return array_merge( (array) $exclude, array( 'mn-three', 'mn-gltf-loader', 'mn-gsap', 'mn-app' ) );
+	}
+
+	public function protect_script_tags( $tag, $handle ) {
+		if ( in_array( $handle, array( 'mn-three', 'mn-gltf-loader', 'mn-gsap', 'mn-app' ), true ) ) {
+			$tag = str_replace( '<script ', '<script data-cfasync="false" data-no-defer="1" data-no-optimize="1" data-no-minify="1" ', $tag );
+		}
+		return $tag;
 	}
 
 	public function render_shortcode() {
