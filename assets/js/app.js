@@ -27,6 +27,34 @@
 	var NONCE = CFG.nonce || '';
 
 	/* ------------------------------------------------------------------ *
+	 * THE LAWS
+	 *
+	 * Everything in this universe derives from these constants. Change a
+	 * law and the whole organism changes with it — placement, growth,
+	 * breath, and voice are one system, not separate effects.
+	 *
+	 *  Placement — every soul sits at the golden angle on its shell
+	 *              (Fibonacci sphere): maximally even, never colliding.
+	 *  Growth    — the membrane is fractal. Shell 0 holds 144 souls
+	 *              (a Fibonacci number). Each next shell is φ times wider
+	 *              and holds φ² times more (surface area scales with r²).
+	 *              The organism can grow forever without crowding.
+	 *  Breath    — one frequency animates every living thing, including
+	 *              the audio drone. The world inhales as one body.
+	 *  Voice     — color IS sound: hue maps onto two octaves above the
+	 *              root tone, so every palette is also a chord.
+	 * ------------------------------------------------------------------ */
+	var LAWS = {
+		PHI: (1 + Math.sqrt(5)) / 2,
+		GOLDEN_ANGLE: Math.PI * (3 - Math.sqrt(5)),
+		SHELL_SEED_CAPACITY: 144,
+		SHELL_BASE_RADIUS: 12,
+		BREATH_HZ: 0.22,
+		BREATH_DEPTH: 0.035,
+		BASE_FREQUENCY: 110
+	};
+
+	/* ------------------------------------------------------------------ *
 	 * Translations
 	 * ------------------------------------------------------------------ */
 	var LANGUAGES = [
@@ -128,16 +156,26 @@
 			this.droneGain.gain.value = 0.35;
 			this.droneGain.connect(this.master);
 
+			// The Law of Breath applies to sound too: a slow LFO makes the
+			// drone swell and recede in the same rhythm as everything else.
+			var lfo = this.ctx.createOscillator();
+			lfo.frequency.value = LAWS.BREATH_HZ;
+			var lfoGain = this.ctx.createGain();
+			lfoGain.gain.value = 0.1;
+			lfo.connect(lfoGain);
+			lfoGain.connect(this.droneGain.gain);
+			lfo.start();
+
 			this.droneOsc = this.ctx.createOscillator();
 			this.droneOsc.type = 'sine';
-			this.droneOsc.frequency.value = 110;
+			this.droneOsc.frequency.value = LAWS.BASE_FREQUENCY;
 			this.droneOsc.connect(this.droneGain);
 			this.droneOsc.start();
 
 			// A slightly detuned partner voice makes the drone feel alive.
 			this.droneOsc2 = this.ctx.createOscillator();
 			this.droneOsc2.type = 'sine';
-			this.droneOsc2.frequency.value = 110.7;
+			this.droneOsc2.frequency.value = LAWS.BASE_FREQUENCY * 1.006;
 			var g2 = this.ctx.createGain();
 			g2.gain.value = 0.18;
 			g2.connect(this.master);
@@ -151,9 +189,9 @@
 			if (this.ctx && this.ctx.state === 'suspended') { this.ctx.resume(); }
 		},
 
-		/** Hue (0–360) maps onto two octaves above a low A. */
+		/** The Law of Voice: hue (0–360) maps onto two octaves above the root tone. */
 		hueToFrequency: function (hue) {
-			return 110 * Math.pow(2, (hue % 360) / 180);
+			return LAWS.BASE_FREQUENCY * Math.pow(2, (hue % 360) / 180);
 		},
 
 		setColor: function (hexColor) {
@@ -301,15 +339,42 @@
 	 * ------------------------------------------------------------------ */
 	function fibonacciPosition(index, max, radius) {
 		max = Math.max(max, 2);
-		var phi = Math.PI * (3 - Math.sqrt(5));
 		var y = 1 - (index / (max - 1)) * 2;
 		var radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
-		var theta = phi * index;
+		var theta = LAWS.GOLDEN_ANGLE * index;
 		return new THREE.Vector3(
 			Math.cos(theta) * radiusAtY * radius,
 			y * radius,
 			Math.sin(theta) * radiusAtY * radius
 		);
+	}
+
+	/**
+	 * The Law of Growth. A global membrane index resolves to a shell of
+	 * the fractal: shell k has radius R·φᵏ and capacity 144·φ²ᵏ. When a
+	 * shell fills, the next begins — recursion without end.
+	 */
+	function shellForIndex(index) {
+		var shell = 0;
+		var start = 0;
+		var capacity = LAWS.SHELL_SEED_CAPACITY;
+		while (index >= start + capacity) {
+			start += capacity;
+			shell += 1;
+			capacity = Math.round(LAWS.SHELL_SEED_CAPACITY * Math.pow(LAWS.PHI * LAWS.PHI, shell));
+		}
+		return {
+			shell: shell,
+			localIndex: index - start,
+			capacity: capacity,
+			radius: LAWS.SHELL_BASE_RADIUS * Math.pow(LAWS.PHI, shell)
+		};
+	}
+
+	/** Where a soul with a given global index lives on the membrane. */
+	function membranePosition(index) {
+		var s = shellForIndex(index);
+		return fibonacciPosition(s.localIndex, s.capacity, s.radius);
 	}
 
 	/* ==================================================================== *
@@ -324,7 +389,7 @@
 		raycaster: null, pointer: null, gltfLoader: null,
 
 		orb: null, orbLight: null, seed: null, seedParts: {}, nucleus: null,
-		membraneGroup: null, membraneShell: null, stars: null,
+		membraneGroup: null, membraneShell: null, membraneHeart: null, stars: null,
 		particles: null, particleVelocities: null,
 
 		userChoices: {
@@ -913,8 +978,7 @@
 			btn.disabled = true;
 
 			var index = this.membraneData.count || 0;
-			var radius = this.membraneData.radius || 12;
-			var pos = fibonacciPosition(index, Math.max(index + 1, 12), radius);
+			var pos = membranePosition(index);
 
 			var payload = {
 				visitor_id: this.visitor.id,
@@ -947,6 +1011,7 @@
 		travelToMembrane: function (targetPos, result) {
 			var self = this;
 			var d = REDUCED_MOTION ? 0.3 : 1;
+			var viewDist = shellForIndex(Math.max(0, (this.membraneData.count || 1) - 1)).radius * 2.2;
 
 			this.buildMembrane(function () {
 				var tl = gsap.timeline({
@@ -957,7 +1022,7 @@
 
 				// The membrane fades in around us…
 				self.membraneGroup.visible = true;
-				tl.to(self.camera.position, { z: 26, y: 4, duration: 2 * d, ease: 'power2.inOut' })
+				tl.to(self.camera.position, { z: viewDist, y: viewDist * 0.15, duration: 2 * d, ease: 'power2.inOut' })
 					// …and the newborn Nexus flies home.
 					.to(self.nucleus.position, { x: targetPos.x, y: targetPos.y, z: targetPos.z, duration: 2.2 * d, ease: 'power3.inOut' }, '<0.3')
 					.to(self.nucleus.scale, { x: 0.45, y: 0.45, z: 0.45, duration: 2.2 * d, ease: 'power2.inOut' }, '<')
@@ -985,7 +1050,8 @@
 		enterMembraneView: function () {
 			this.state = 'membrane';
 			this.el['mn-celebration'].classList.add('mn-hidden');
-			gsap.to(this.camera.position, { z: 34, y: 8, duration: REDUCED_MOTION ? 0.3 : 2, ease: 'power2.inOut' });
+			var viewDist = shellForIndex(Math.max(0, (this.membraneData.count || 1) - 1)).radius * 2.8;
+			gsap.to(this.camera.position, { z: viewDist, y: viewDist * 0.24, duration: REDUCED_MOTION ? 0.3 : 2, ease: 'power2.inOut' });
 			this.announce('You are drifting around the membrane. Every light is a soul.');
 		},
 
@@ -1008,23 +1074,31 @@
 		},
 
 		populateMembrane: function (data) {
-			var radius = data.radius || 12;
 			var count = Math.max(data.nexuses.length, 1);
-
-			// The membrane shell — GLB if it loads, translucent skin otherwise.
-			var shellMat = new THREE.MeshPhysicalMaterial({
-				color: 0x223344, transparent: true, opacity: 0.12,
-				roughness: 0.9, metalness: 0, side: THREE.BackSide,
-				emissive: 0x112233, emissiveIntensity: 0.4
-			});
-			this.membraneShell = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.15, 48, 32), shellMat);
-			this.membraneGroup.add(this.membraneShell);
-
+			var outermost = shellForIndex(count - 1);
 			var self = this;
+
+			// One translucent skin per active shell of the fractal — the
+			// visible record of every era of growth. GLB skin replaces the
+			// outermost when it loads.
+			var shells = [];
+			for (var k = 0; k <= outermost.shell; k++) {
+				var shellRadius = LAWS.SHELL_BASE_RADIUS * Math.pow(LAWS.PHI, k) * 1.15;
+				var shellMat = new THREE.MeshPhysicalMaterial({
+					color: 0x223344, transparent: true, opacity: 0.12 / (k + 1),
+					roughness: 0.9, metalness: 0, side: THREE.BackSide,
+					emissive: 0x112233, emissiveIntensity: 0.4
+				});
+				var skin = new THREE.Mesh(new THREE.SphereGeometry(shellRadius, 48, 32), shellMat);
+				this.membraneGroup.add(skin);
+				shells.push(skin);
+			}
+			this.membraneShell = shells[shells.length - 1];
+
 			if (this.gltfLoader) {
 				this.gltfLoader.load(ASSETS.membrane, function (gltf) {
 					var obj = gltf.scene;
-					normalizeScale(obj, radius * 2.3);
+					normalizeScale(obj, outermost.radius * 2.3);
 					obj.traverse(function (o) {
 						if (o.isMesh) {
 							o.material.transparent = true;
@@ -1034,9 +1108,35 @@
 					self.membraneGroup.add(obj);
 					self.membraneShell.visible = false;
 				}, undefined, function () {});
+
+				// The heart of the organism: the Mundus Novus globe, turning
+				// slowly at the center of every shell.
+				this.gltfLoader.load(ASSETS.globe, function (gltf) {
+					var obj = gltf.scene;
+					normalizeScale(obj, LAWS.SHELL_BASE_RADIUS * 0.55);
+					obj.userData.isHeart = true;
+					obj.userData.baseScale = obj.scale.x;
+					self.membraneGroup.add(obj);
+					if (self.membraneHeart) { self.membraneGroup.remove(self.membraneHeart); }
+					self.membraneHeart = obj;
+				}, undefined, function () {});
 			}
 
-			// Every soul, positioned by the Fibonacci sphere.
+			// Procedural heart until (or in case) the globe arrives.
+			var heart = new THREE.Mesh(
+				new THREE.IcosahedronGeometry(LAWS.SHELL_BASE_RADIUS * 0.22, 2),
+				new THREE.MeshPhysicalMaterial({
+					color: 0x4ECDC4, emissive: 0x4ECDC4, emissiveIntensity: 0.7,
+					roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.9
+				})
+			);
+			heart.userData.isHeart = true;
+			heart.userData.baseScale = 1;
+			this.membraneHeart = heart;
+			this.membraneGroup.add(heart);
+			this.membraneGroup.add(new THREE.PointLight(0x4ECDC4, 1.1, outermost.radius * 3));
+
+			// Every soul, placed by the Law of Growth.
 			var geo = new THREE.OctahedronGeometry(0.55, 0);
 			data.nexuses.forEach(function (nx, i) {
 				var mat = new THREE.MeshPhysicalMaterial({
@@ -1051,7 +1151,7 @@
 				var mesh = new THREE.Mesh(geo, mat);
 				var p = nx.position && (nx.position.x || nx.position.y || nx.position.z)
 					? new THREE.Vector3(nx.position.x, nx.position.y, nx.position.z)
-					: fibonacciPosition(nx.membrane_index != null ? nx.membrane_index : i, count, radius);
+					: membranePosition(nx.membrane_index != null ? nx.membrane_index : i);
 				mesh.position.copy(p);
 				mesh.userData.phase = Math.random() * Math.PI * 2;
 				self.membraneGroup.add(mesh);
@@ -1094,7 +1194,8 @@
 			requestAnimationFrame(function () { self.animate(); });
 
 			var t = this.clock.getElapsedTime();
-			var breathe = 1 + Math.sin(t * 1.4) * 0.035;
+			// The Law of Breath: one rhythm for every living thing.
+			var breathe = 1 + Math.sin(2 * Math.PI * LAWS.BREATH_HZ * t) * LAWS.BREATH_DEPTH;
 
 			if (this.orb && this.orb.parent) {
 				if (this.state === 'orb') { this.orb.scale.setScalar(breathe * 1); }
@@ -1119,8 +1220,12 @@
 
 			if (this.membraneGroup && this.membraneGroup.visible) {
 				this.membraneGroup.rotation.y += 0.0008;
-				var pulse = 1 + Math.sin(t * 0.6) * 0.01;
+				var pulse = 1 + (breathe - 1) * 0.3;
 				if (this.membraneShell) { this.membraneShell.scale.setScalar(pulse); }
+				if (this.membraneHeart) {
+					this.membraneHeart.rotation.y -= 0.0016;
+					this.membraneHeart.scale.setScalar((this.membraneHeart.userData.baseScale || 1) * breathe);
+				}
 				this.membraneGroup.children.forEach(function (child) {
 					if (child.isMesh && child.userData.phase !== undefined) {
 						child.rotation.y += 0.01;

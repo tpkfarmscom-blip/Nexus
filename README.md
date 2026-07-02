@@ -10,6 +10,33 @@ Fibonacci sphere.
 
 ---
 
+## The Laws
+
+This universe is governed by laws, not effects. They live in one place — the
+`LAWS` constant in `assets/js/app.js`, mirrored in `radius_for_count()` in
+`mundus-novus.php` — and everything derives from them:
+
+1. **The Law of Placement.** Every soul sits at the golden angle
+   (`π(3 − √5)`) on a Fibonacci sphere: maximally even distribution, no two
+   ever colliding, no matter how many arrive.
+2. **The Law of Growth.** The membrane is a recursive fractal. Shell 0 holds
+   144 souls (a Fibonacci number) at radius 12. Each next shell is φ times
+   wider and holds φ² times more — capacity follows surface area — so the
+   organism grows forever without crowding. The server and the client compute
+   the same shells from the same law.
+3. **The Law of Breath.** One frequency (0.22 Hz) animates every living
+   thing — Orb, Seed, nucleus, membrane, and even the audio drone, which
+   swells and recedes on the same rhythm through a shared LFO. The world
+   inhales as one body.
+4. **The Law of Voice.** Color *is* sound: hue maps onto two octaves above
+   the 110 Hz root tone, so every palette a visitor chooses is also a chord,
+   and the celebration arpeggio rises from the root of their own color.
+5. **The Law of Memory.** Every visitor is remembered (localStorage, cookie,
+   and the `wp_mn_visitors` table); every creation is preserved forever in
+   `wp_mn_nexus`; the universe's own state persists in `wp_mn_state`.
+6. **The Law of Healing.** If any GLB fails to arrive, procedural geometry
+   grows in its place — the journey can never break, only adapt.
+
 ## What's in this repository
 
 | File | Purpose |

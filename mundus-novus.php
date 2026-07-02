@@ -183,11 +183,26 @@ final class Mundus_Novus {
 	}
 
 	/**
-	 * The membrane grows as the organism grows: radius scales with the cube
-	 * root of population so surface density stays roughly constant.
+	 * The Law of Growth — mirrored exactly in assets/js/app.js (shellForIndex).
+	 *
+	 * The membrane is a recursive fractal of concentric shells: shell 0 holds
+	 * 144 souls (a Fibonacci number) at radius 12; each next shell is phi
+	 * times wider and holds phi^2 times more (capacity follows surface area).
+	 * Growth is therefore infinite and never crowded. This returns the radius
+	 * of the outermost active shell for a given population.
 	 */
 	private function radius_for_count( $count ) {
-		return round( 12 + 4 * pow( max( 1, (int) $count ), 1 / 3 ), 4 );
+		$phi      = ( 1 + sqrt( 5 ) ) / 2;
+		$index    = max( 0, (int) $count - 1 ); // outermost soul's global index
+		$shell    = 0;
+		$start    = 0;
+		$capacity = 144;
+		while ( $index >= $start + $capacity ) {
+			$start   += $capacity;
+			$shell   += 1;
+			$capacity = (int) round( 144 * pow( $phi * $phi, $shell ) );
+		}
+		return round( 12 * pow( $phi, $shell ), 4 );
 	}
 
 	private function refresh_state() {
