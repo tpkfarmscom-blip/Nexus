@@ -1,0 +1,490 @@
+/**
+ * Mundus Novus — overlay UI
+ * Full-screen canvas, glassmorphism panels, responsive, accessible.
+ */
+
+/* ---------------------------------------------------------------- layout */
+#mn-container {
+	position: relative;
+	width: 100%;
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
+	background: #050510;
+	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	color: #eef0ff;
+	touch-action: manipulation;
+}
+
+#mn-canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+#mn-ui {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 2;
+}
+
+#mn-ui > * {
+	pointer-events: auto;
+}
+
+.mn-hidden {
+	display: none !important;
+}
+
+.mn-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* ---------------------------------------------------------------- veil */
+.mn-veil {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 24px;
+	background: #050510;
+	z-index: 10;
+}
+
+.mn-veil p {
+	color: #8f9ad4;
+	letter-spacing: 0.15em;
+	text-transform: uppercase;
+	font-size: 0.8rem;
+}
+
+.mn-loader-orb {
+	width: 64px;
+	height: 64px;
+	border-radius: 50%;
+	background: radial-gradient(circle at 35% 30%, #9fe8e2, #4ecdc4 55%, #1b6d68);
+	box-shadow: 0 0 40px rgba(78, 205, 196, 0.7);
+	animation: mn-breathe 2.4s ease-in-out infinite;
+}
+
+/* ---------------------------------------------------------------- glass */
+.mn-panel {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	background: rgba(16, 18, 38, 0.55);
+	backdrop-filter: blur(18px) saturate(140%);
+	-webkit-backdrop-filter: blur(18px) saturate(140%);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 22px;
+	box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+	padding: 28px 32px;
+	max-width: min(440px, calc(100vw - 32px));
+	width: max-content;
+}
+
+.mn-panel h2 {
+	margin: 0 0 18px;
+	font-size: 1.25rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-align: center;
+	background: linear-gradient(120deg, #9fe8e2, #a89bff);
+	-webkit-background-clip: text;
+	background-clip: text;
+	-webkit-text-fill-color: transparent;
+	color: #a89bff; /* fallback */
+}
+
+/* ------------------------------------------------------ action button */
+.mn-action-btn {
+	position: absolute;
+	bottom: 6%;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 14px 34px;
+	font-size: 1rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: #dff9f6;
+	background: rgba(78, 205, 196, 0.14);
+	border: 1px solid rgba(78, 205, 196, 0.55);
+	border-radius: 999px;
+	cursor: pointer;
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+	animation: mn-glow 2.6s ease-in-out infinite;
+	transition: background 0.25s, transform 0.25s;
+}
+
+.mn-action-btn:hover,
+.mn-action-btn:focus-visible {
+	background: rgba(78, 205, 196, 0.3);
+	transform: translateX(-50%) scale(1.05);
+	outline: none;
+}
+
+.mn-action-btn:focus-visible {
+	box-shadow: 0 0 0 3px rgba(159, 232, 226, 0.8);
+}
+
+/* ------------------------------------------------------ language grid */
+#mn-language {
+	top: 50%;
+	transform: translate(-50%, -50%);
+}
+
+.mn-lang-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(130px, 1fr));
+	gap: 12px;
+}
+
+.mn-lang-btn {
+	padding: 14px 18px;
+	font-size: 1rem;
+	color: #eef0ff;
+	background: rgba(255, 255, 255, 0.06);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: 14px;
+	cursor: pointer;
+	transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.mn-lang-btn:hover,
+.mn-lang-btn:focus-visible {
+	background: rgba(108, 92, 231, 0.35);
+	border-color: rgba(168, 155, 255, 0.8);
+	transform: translateY(-2px);
+	outline: none;
+}
+
+/* -------------------------------------------------- lagniappe message */
+.mn-message {
+	top: 8%;
+	text-align: center;
+	animation: mn-float-in 1s ease-out;
+}
+
+.mn-message p {
+	margin: 0;
+	font-size: 1.2rem;
+	line-height: 1.6;
+	font-style: italic;
+	color: #ffe9b0;
+	text-shadow: 0 0 24px rgba(255, 217, 122, 0.5);
+}
+
+.mn-message .mn-hint {
+	margin-top: 10px;
+	font-size: 0.85rem;
+	font-style: normal;
+	color: #9aa3d0;
+	letter-spacing: 0.08em;
+}
+
+/* ------------------------------------------------------ the color tool */
+.mn-tool {
+	bottom: 3%;
+	max-height: 62vh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	max-width: min(520px, calc(100vw - 24px));
+}
+
+.mn-tool-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 14px;
+	margin-bottom: 16px;
+}
+
+.mn-tool-row label,
+.mn-group-label {
+	font-size: 0.82rem;
+	letter-spacing: 0.06em;
+	color: #b9c1e8;
+}
+
+.mn-tool input[type='color'] {
+	width: 52px;
+	height: 36px;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.25);
+	border-radius: 10px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.mn-sliders {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px 22px;
+}
+
+.mn-sliders label {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.mn-tool input[type='range'] {
+	width: 100%;
+	accent-color: #6c5ce7;
+	cursor: pointer;
+}
+
+.mn-texture-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.mn-texture-btn {
+	width: 44px;
+	height: 44px;
+	border-radius: 10px;
+	border: 2px solid rgba(255, 255, 255, 0.18);
+	background-color: rgba(255, 255, 255, 0.05);
+	background-size: cover;
+	color: #8f9ad4;
+	font-size: 1.1rem;
+	cursor: pointer;
+	transition: border-color 0.2s, transform 0.2s;
+}
+
+.mn-texture-btn:hover,
+.mn-texture-btn:focus-visible {
+	transform: scale(1.08);
+	outline: none;
+	border-color: rgba(159, 232, 226, 0.8);
+}
+
+.mn-texture-btn.mn-selected {
+	border-color: #4ecdc4;
+	box-shadow: 0 0 14px rgba(78, 205, 196, 0.6);
+}
+
+.mn-upload-label {
+	display: inline-block;
+	padding: 8px 14px;
+	font-size: 0.8rem;
+	color: #b9c1e8;
+	border: 1px dashed rgba(255, 255, 255, 0.3);
+	border-radius: 10px;
+	cursor: pointer;
+	transition: border-color 0.2s;
+}
+
+.mn-upload-label:hover {
+	border-color: #4ecdc4;
+}
+
+.mn-upload-label input[type='file'] {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+
+.mn-instrument-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.mn-instrument-btn {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	min-width: 58px;
+	padding: 8px 10px;
+	font-size: 1.2rem;
+	color: #eef0ff;
+	background: rgba(255, 255, 255, 0.05);
+	border: 2px solid rgba(255, 255, 255, 0.15);
+	border-radius: 12px;
+	cursor: pointer;
+	transition: border-color 0.2s, transform 0.2s;
+}
+
+.mn-instrument-btn span {
+	font-size: 0.62rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: #9aa3d0;
+}
+
+.mn-instrument-btn:hover,
+.mn-instrument-btn:focus-visible {
+	transform: translateY(-2px);
+	border-color: rgba(168, 155, 255, 0.7);
+	outline: none;
+}
+
+.mn-instrument-btn.mn-selected {
+	border-color: #a89bff;
+	box-shadow: 0 0 14px rgba(108, 92, 231, 0.55);
+}
+
+/* ------------------------------------------------------- submit button */
+.mn-submit-btn {
+	display: block;
+	width: 100%;
+	padding: 15px 28px;
+	font-size: 1rem;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #fff;
+	background: linear-gradient(120deg, #6c5ce7, #00b894);
+	border: none;
+	border-radius: 14px;
+	cursor: pointer;
+	box-shadow: 0 8px 26px rgba(108, 92, 231, 0.45);
+	transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+}
+
+.mn-submit-btn:hover,
+.mn-submit-btn:focus-visible {
+	transform: translateY(-2px);
+	box-shadow: 0 12px 34px rgba(0, 184, 148, 0.5);
+	outline: none;
+}
+
+.mn-submit-btn:focus-visible {
+	box-shadow: 0 0 0 3px rgba(159, 232, 226, 0.8), 0 12px 34px rgba(0, 184, 148, 0.5);
+}
+
+.mn-submit-btn:disabled {
+	filter: grayscale(0.6);
+	cursor: wait;
+	transform: none;
+}
+
+/* -------------------------------------------------------- celebration */
+.mn-celebration {
+	top: 50%;
+	transform: translate(-50%, -50%);
+	text-align: center;
+	animation: mn-celebrate-in 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.mn-celebration p {
+	margin: 0 0 22px;
+	font-size: 1.05rem;
+	line-height: 1.7;
+	color: #d6dcff;
+}
+
+/* ---------------------------------------------------------- keyframes */
+@keyframes mn-breathe {
+	0%, 100% { transform: scale(1); box-shadow: 0 0 40px rgba(78, 205, 196, 0.7); }
+	50% { transform: scale(1.12); box-shadow: 0 0 70px rgba(78, 205, 196, 0.95); }
+}
+
+@keyframes mn-glow {
+	0%, 100% { box-shadow: 0 0 12px rgba(78, 205, 196, 0.35); }
+	50% { box-shadow: 0 0 32px rgba(78, 205, 196, 0.75); }
+}
+
+@keyframes mn-float-in {
+	from { opacity: 0; transform: translate(-50%, -18px); }
+	to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes mn-celebrate-in {
+	from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+	to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---------------------------------------------------------- responsive */
+@media (max-width: 640px) {
+	.mn-panel {
+		padding: 20px 18px;
+		border-radius: 18px;
+	}
+
+	.mn-panel h2 {
+		font-size: 1.05rem;
+	}
+
+	.mn-lang-grid {
+		grid-template-columns: repeat(2, minmax(110px, 1fr));
+		gap: 9px;
+	}
+
+	.mn-lang-btn {
+		padding: 12px 10px;
+		font-size: 0.92rem;
+	}
+
+	.mn-tool {
+		bottom: 0;
+		max-height: 58vh;
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+		width: 100vw;
+		max-width: 100vw;
+	}
+
+	.mn-sliders {
+		grid-template-columns: 1fr;
+	}
+
+	.mn-message p {
+		font-size: 1rem;
+		padding: 0 6px;
+	}
+
+	.mn-action-btn {
+		bottom: 4%;
+		padding: 12px 26px;
+		font-size: 0.85rem;
+	}
+}
+
+@media (max-width: 380px) {
+	.mn-texture-btn {
+		width: 38px;
+		height: 38px;
+	}
+
+	.mn-instrument-btn {
+		min-width: 50px;
+		font-size: 1rem;
+	}
+}
+
+/* ------------------------------------------------------ reduced motion */
+@media (prefers-reduced-motion: reduce) {
+	.mn-loader-orb,
+	.mn-action-btn,
+	.mn-message,
+	.mn-celebration {
+		animation: none;
+	}
+
+	.mn-lang-btn,
+	.mn-texture-btn,
+	.mn-instrument-btn,
+	.mn-submit-btn,
+	.mn-action-btn {
+		transition: none;
+	}
+}

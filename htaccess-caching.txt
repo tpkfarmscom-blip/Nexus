@@ -1,0 +1,33 @@
+# Mundus Novus — optional caching rules for SiteGround / Apache.
+#
+# Append this block to the .htaccess file in your WordPress root
+# (public_html/.htaccess), BELOW the "# END WordPress" line.
+# It long-caches the 3D assets and plugin files while keeping the
+# REST API uncached so the membrane always shows live data.
+
+# BEGIN Mundus Novus Caching
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType model/gltf-binary "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType model/gltf-binary .glb
+    AddType model/gltf+json .gltf
+</IfModule>
+
+<IfModule mod_headers.c>
+    # Never cache the living REST API.
+    <If "%{REQUEST_URI} =~ m#^/wp-json/mn/v1/#">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+    </If>
+    # Allow the GLB/PNG assets to be fetched cross-origin if the
+    # experience is ever embedded on another domain.
+    <FilesMatch "\.(glb|gltf|png)$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+</IfModule>
+# END Mundus Novus Caching
