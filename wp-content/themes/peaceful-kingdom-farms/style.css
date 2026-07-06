@@ -1,0 +1,407 @@
+/*
+Theme Name: Peaceful Kingdom Farms
+Theme URI: https://tpkfarms.com
+Author: The Peaceful Kingdom Farms
+Author URI: https://tpkfarms.com
+Description: Custom-built theme for The Peaceful Kingdom Farms — hemp body care, Reiki-infused intention candles, farm goods, Cajun kitchen, and the Reiki practice. Designed as a minimal canvas theme so Elementor controls page layout, while this stylesheet supplies the brand's design tokens, typography, and shared components (site header/nav, footer, "doors" homepage grid, product story blocks). Built for WooCommerce.
+Version: 1.0.0
+Requires at least: 6.0
+Requires PHP: 7.4
+Tested up to: 6.6
+Text Domain: pkf
+*/
+
+/* ==========================================================================
+   1. DESIGN TOKENS — brand palette, type scale, spacing
+   ========================================================================== */
+:root {
+  /* Brand palette */
+  --pkf-gulf-sky:    #0193D5;
+  --pkf-deep-water:  #1472A0;
+  --pkf-new-leaf:    #89C542;
+  --pkf-moss-row:    #739A4A;
+  --pkf-harvest-sun: #DA4A28;
+  --pkf-navy:        #0E111B;
+
+  /* Apothecary-Botanical neutrals (warm parchment + aged brass, rustic wood accent) */
+  --pkf-parchment:   #F7F1E4;
+  --pkf-parchment-2: #EFE6D2;
+  --pkf-ink:         #22261F;
+  --pkf-brass:       #B98B3E;
+  --pkf-barnwood:    #6B4A31;
+  --pkf-barnwood-dk: #4A3220;
+
+  /* Semantic aliases */
+  --pkf-bg:          var(--pkf-parchment);
+  --pkf-bg-deep:     var(--pkf-navy);
+  --pkf-text:        var(--pkf-ink);
+  --pkf-text-inverse:#F7F1E4;
+  --pkf-accent:      var(--pkf-harvest-sun);
+  --pkf-link:        var(--pkf-deep-water);
+
+  /* Type */
+  --pkf-font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --pkf-font-body:    "Karla", -apple-system, "Segoe UI", sans-serif;
+  --pkf-font-accent:  "Caveat", cursive;
+
+  /* Spacing scale */
+  --pkf-space-xs: 0.5rem;
+  --pkf-space-sm: 1rem;
+  --pkf-space-md: 2rem;
+  --pkf-space-lg: 4rem;
+  --pkf-space-xl: 7rem;
+
+  --pkf-radius: 6px;
+  --pkf-max-width: 1200px;
+}
+
+/* ==========================================================================
+   2. RESET / BASE
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--pkf-bg);
+  color: var(--pkf-text);
+  font-family: var(--pkf-font-body);
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--pkf-link); text-decoration-thickness: 1px; }
+a:hover { color: var(--pkf-harvest-sun); }
+
+h1, h2, h3, h4, .pkf-display {
+  font-family: var(--pkf-font-display);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--pkf-navy);
+  margin: 0 0 var(--pkf-space-sm);
+}
+h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); }
+h2 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
+h3 { font-size: clamp(1.3rem, 2.4vw, 1.7rem); }
+
+.pkf-eyebrow {
+  font-family: var(--pkf-font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--pkf-moss-row);
+}
+.pkf-script {
+  font-family: var(--pkf-font-accent);
+  font-size: 1.5em;
+  color: var(--pkf-harvest-sun);
+}
+
+.pkf-container {
+  max-width: var(--pkf-max-width);
+  margin: 0 auto;
+  padding: 0 var(--pkf-space-md);
+}
+@media (max-width: 600px) {
+  .pkf-container { padding: 0 var(--pkf-space-sm); }
+  body { font-size: 16px; }
+}
+
+.pkf-section { padding: var(--pkf-space-xl) 0; }
+@media (max-width: 780px) {
+  .pkf-section { padding: var(--pkf-space-lg) 0; }
+}
+
+.pkf-btn {
+  display: inline-block;
+  font-family: var(--pkf-font-body);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0.85em 1.9em;
+  border-radius: var(--pkf-radius);
+  border: 2px solid var(--pkf-navy);
+  background: var(--pkf-navy);
+  color: var(--pkf-text-inverse);
+  text-decoration: none;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.pkf-btn:hover { background: var(--pkf-harvest-sun); border-color: var(--pkf-harvest-sun); color: #fff; transform: translateY(-2px); }
+.pkf-btn--outline {
+  background: transparent;
+  color: var(--pkf-navy);
+}
+.pkf-btn--outline:hover { background: var(--pkf-navy); color: var(--pkf-text-inverse); }
+
+/* ==========================================================================
+   3. SITE HEADER / NAV
+   ========================================================================== */
+.pkf-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--pkf-parchment);
+  border-bottom: 1px solid rgba(14,17,27,0.1);
+}
+.pkf-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--pkf-space-xs) var(--pkf-space-md);
+  max-width: var(--pkf-max-width);
+  margin: 0 auto;
+}
+.pkf-logo {
+  font-family: var(--pkf-font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--pkf-navy);
+  text-decoration: none;
+}
+.pkf-logo span { color: var(--pkf-harvest-sun); }
+
+.pkf-nav-toggle {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem;
+}
+.pkf-nav-toggle span {
+  display: block;
+  width: 26px;
+  height: 2px;
+  background: var(--pkf-navy);
+  margin: 5px 0;
+}
+
+.pkf-primary-nav ul {
+  list-style: none;
+  display: flex;
+  gap: var(--pkf-space-md);
+  margin: 0;
+  padding: 0;
+}
+.pkf-primary-nav a {
+  color: var(--pkf-navy);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.pkf-primary-nav a:hover { color: var(--pkf-harvest-sun); }
+
+.pkf-header__cart a {
+  color: var(--pkf-navy);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+@media (max-width: 880px) {
+  .pkf-nav-toggle { display: block; }
+  .pkf-primary-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--pkf-parchment);
+    border-bottom: 1px solid rgba(14,17,27,0.1);
+  }
+  .pkf-primary-nav.is-open { display: block; }
+  .pkf-primary-nav ul { flex-direction: column; gap: 0; padding: var(--pkf-space-sm) 0; }
+  .pkf-primary-nav li { border-top: 1px solid rgba(14,17,27,0.08); }
+  .pkf-primary-nav a { display: block; padding: 0.9rem var(--pkf-space-md); }
+}
+
+/* ==========================================================================
+   4. FOOTER + COMPLIANCE DISCLAIMER
+   ========================================================================== */
+.pkf-footer {
+  background: var(--pkf-navy);
+  color: var(--pkf-text-inverse);
+  padding: var(--pkf-space-lg) 0 var(--pkf-space-md);
+}
+.pkf-footer a { color: var(--pkf-text-inverse); }
+.pkf-footer__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--pkf-space-md);
+}
+@media (max-width: 780px) {
+  .pkf-footer__grid { grid-template-columns: 1fr 1fr; }
+}
+.pkf-footer h4 { color: var(--pkf-text-inverse); font-size: 1rem; }
+.pkf-footer ul { list-style: none; padding: 0; margin: 0; }
+.pkf-footer li { margin-bottom: 0.4rem; }
+
+.pkf-disclaimer {
+  margin-top: var(--pkf-space-lg);
+  padding-top: var(--pkf-space-md);
+  border-top: 1px solid rgba(247,241,228,0.15);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: rgba(247,241,228,0.65);
+  max-width: 900px;
+}
+
+/* Inline disclaimer block used on hemp product pages (see pkf-toolkit plugin) */
+.pkf-fda-disclaimer {
+  margin: var(--pkf-space-md) 0;
+  padding: var(--pkf-space-sm) var(--pkf-space-md);
+  background: var(--pkf-parchment-2);
+  border-left: 4px solid var(--pkf-harvest-sun);
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--pkf-ink);
+  border-radius: 2px;
+}
+
+/* ==========================================================================
+   5. "DOORS" HOMEPAGE COMPONENT
+   ========================================================================== */
+.pkf-doors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--pkf-space-md);
+}
+@media (max-width: 980px) { .pkf-doors { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .pkf-doors { grid-template-columns: 1fr; } }
+
+.pkf-door {
+  position: relative;
+  display: block;
+  text-decoration: none;
+  border-radius: var(--pkf-radius);
+  overflow: hidden;
+  aspect-ratio: 3 / 4.4;
+  color: #fff;
+  isolation: isolate;
+}
+.pkf-door::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.5s ease;
+  z-index: -2;
+}
+.pkf-door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14,17,27,0.15) 0%, rgba(14,17,27,0.85) 100%);
+  z-index: -1;
+}
+.pkf-door:hover::before { transform: scale(1.05); }
+
+.pkf-door--iron::before   { background-color: #1b1d22; }
+.pkf-door--barnwood::before { background-color: var(--pkf-barnwood); }
+
+.pkf-door__frame {
+  position: absolute;
+  inset: 10px;
+  border: 2px solid rgba(247,241,228,0.35);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.pkf-door--iron .pkf-door__frame { border-color: rgba(185,139,62,0.55); }
+.pkf-door--barnwood .pkf-door__frame { border-color: rgba(247,241,228,0.4); border-style: dashed; }
+
+.pkf-door__content {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  padding: var(--pkf-space-md) var(--pkf-space-sm) var(--pkf-space-sm);
+  text-align: center;
+}
+.pkf-door__eyebrow {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--pkf-brass);
+  margin-bottom: 0.3rem;
+}
+.pkf-door__title {
+  font-family: var(--pkf-font-display);
+  font-size: 1.35rem;
+  color: #fff;
+  margin: 0 0 0.3rem;
+}
+.pkf-door__tagline {
+  font-size: 0.85rem;
+  color: rgba(247,241,228,0.8);
+  margin: 0;
+}
+.pkf-door__enter {
+  display: inline-block;
+  margin-top: 0.7rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--pkf-harvest-sun);
+  color: #fff;
+}
+
+/* ==========================================================================
+   6. PRODUCT STORY / CRYSTAL CALLOUT (candles)
+   ========================================================================== */
+.pkf-crystal-callout {
+  display: flex;
+  gap: var(--pkf-space-sm);
+  align-items: center;
+  background: var(--pkf-parchment-2);
+  border: 1px solid rgba(185,139,62,0.4);
+  border-radius: var(--pkf-radius);
+  padding: var(--pkf-space-sm) var(--pkf-space-md);
+  margin: var(--pkf-space-sm) 0;
+}
+.pkf-crystal-callout__icon {
+  flex: none;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--pkf-brass);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem;
+}
+.pkf-crystal-callout__label {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pkf-moss-row);
+  display: block;
+}
+.pkf-crystal-callout__name { font-family: var(--pkf-font-display); font-size: 1.15rem; margin: 0; }
+
+/* ==========================================================================
+   7. PLACEHOLDER / TODO / MISSING-ASSET MARKERS
+   ========================================================================== */
+.pkf-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: repeating-linear-gradient(135deg, var(--pkf-parchment-2), var(--pkf-parchment-2) 10px, var(--pkf-parchment) 10px, var(--pkf-parchment) 20px);
+  border: 2px dashed var(--pkf-brass);
+  border-radius: var(--pkf-radius);
+  color: var(--pkf-barnwood-dk);
+  text-align: center;
+  padding: var(--pkf-space-md);
+  aspect-ratio: 4 / 3;
+  font-size: 0.85rem;
+}
+.pkf-placeholder__icon { font-size: 1.8rem; }
+.pkf-placeholder__label { font-weight: 700; }
+
+.pkf-todo {
+  display: inline-block;
+  background: #FFF4D6;
+  border: 1px dashed var(--pkf-harvest-sun);
+  color: #7a4a12;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.15em 0.6em;
+  border-radius: 3px;
+}
