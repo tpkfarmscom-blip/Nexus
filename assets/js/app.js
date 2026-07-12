@@ -28,12 +28,33 @@
 	 * law and the whole organism changes with it — placement, growth,
 	 * breath, and voice are one system, not separate effects.
 	 *
-	 *  Placement — every soul sits at the golden angle on its shell
-	 *              (Fibonacci sphere): maximally even, never colliding.
-	 *  Growth    — the membrane is fractal. Shell 0 holds 144 souls
-	 *              (a Fibonacci number). Each next shell is φ times wider
-	 *              and holds φ² times more (surface area scales with r²).
-	 *              The organism can grow forever without crowding.
+	 *  Placement — the membrane is not a sphere. It is an infinite FLAT
+	 *              tiling — cells reproducing outward, ring by ring, each
+	 *              ring φ times further out and φ² times more populous
+	 *              than the last (surface area scales with r²). What
+	 *              makes it look like a sphere bulging on screen is a
+	 *              single conformal map, the inverse stereographic
+	 *              projection: a flat point (x, y) lands on the unit
+	 *              sphere at
+	 *                  d = x² + y²
+	 *                  ( 2x/(d+1), 2y/(d+1), (d-1)/(d+1) )
+	 *              (the inverse of P(x,y,z) = (x/(1-z), y/(1-z))). The
+	 *              origin maps to the genesis pole; as flat radius grows
+	 *              without bound the image creeps toward the far pole but
+	 *              never arrives — the boundary of the flat plane IS
+	 *              infinity, exactly as in the Poincaré disk. Tiles near
+	 *              that boundary render smaller for free, because the
+	 *              projection's own conformal scale factor 2/(d+1) is
+	 *              what shrinks them — nothing is faked.
+	 *  Growth    — shell 0 holds 144 cells (a Fibonacci number). Each next
+	 *              shell is φ times further out (in the flat plane) and
+	 *              holds φ² times more. The tiling can reproduce forever
+	 *              without crowding; there is always another ring.
+	 *  Cells     — every position in the tiling exists whether or not
+	 *              anyone has claimed it. A cell starts blank (dormant
+	 *              membrane tissue). It differentiates — becomes solid —
+	 *              only when a visitor decorates and submits a Nexus into
+	 *              it. The organism is made of one cell at a time.
 	 *  Breath    — one frequency animates every living thing, including
 	 *              the audio drone. The world inhales as one body.
 	 *  Voice     — color IS sound: hue maps onto two octaves above the
@@ -43,7 +64,8 @@
 		PHI: (1 + Math.sqrt(5)) / 2,
 		GOLDEN_ANGLE: Math.PI * (3 - Math.sqrt(5)),
 		SHELL_SEED_CAPACITY: 144,
-		SHELL_BASE_RADIUS: 12,
+		FLAT_BASE_RADIUS: 0.16,
+		DISPLAY_RADIUS: 20,
 		BREATH_HZ: 0.22,
 		BREATH_DEPTH: 0.035,
 		BASE_FREQUENCY: 110
@@ -322,6 +344,26 @@
 				ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
 			}
 			ctx.globalAlpha = 1;
+		} else if (key === 'membraneCell') {
+			// Internal only (not offered in the visitor's texture picker): the
+			// interlocking swirl-and-eye motif of dormant membrane tissue,
+			// after the Escher reptile tessellation and the carved sphere.
+			ctx.strokeStyle = secondary;
+			ctx.lineWidth = 3;
+			for (i = 0; i < 6; i++) {
+				var cx = 40 + (i % 3) * 90;
+				var cy = 55 + Math.floor(i / 3) * 130;
+				ctx.beginPath();
+				ctx.moveTo(cx - 32, cy);
+				ctx.quadraticCurveTo(cx, cy - 38, cx + 32, cy);
+				ctx.quadraticCurveTo(cx, cy + 38, cx - 32, cy);
+				ctx.stroke();
+				ctx.globalAlpha = 0.65;
+				ctx.beginPath();
+				ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.globalAlpha = 1;
+			}
 		}
 
 		var tex = new THREE.CanvasTexture(cv);
@@ -330,46 +372,175 @@
 	}
 
 	/* ------------------------------------------------------------------ *
-	 * Fibonacci sphere — the sacred positioning math
+	 * The flat tiling, and the projection that makes it look like a
+	 * sphere — see THE LAWS above for the reasoning.
 	 * ------------------------------------------------------------------ */
-	function fibonacciPosition(index, max, radius) {
-		max = Math.max(max, 2);
-		var y = 1 - (index / (max - 1)) * 2;
-		var radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
-		var theta = LAWS.GOLDEN_ANGLE * index;
-		return new THREE.Vector3(
-			Math.cos(theta) * radiusAtY * radius,
-			y * radius,
-			Math.sin(theta) * radiusAtY * radius
-		);
+
+	/** Fibonacci-number shell capacities: 144, 377, 987, 2584, … */
+	function shellCapacity(shell) {
+		return shell === 0
+			? LAWS.SHELL_SEED_CAPACITY
+			: Math.round(LAWS.SHELL_SEED_CAPACITY * Math.pow(LAWS.PHI * LAWS.PHI, shell));
+	}
+
+	/** How far shell k sits from the genesis point, on the flat plane. */
+	function shellFlatRadius(shell) {
+		return LAWS.FLAT_BASE_RADIUS * Math.pow(LAWS.PHI, shell);
 	}
 
 	/**
 	 * The Law of Growth. A global membrane index resolves to a shell of
-	 * the fractal: shell k has radius R·φᵏ and capacity 144·φ²ᵏ. When a
-	 * shell fills, the next begins — recursion without end.
+	 * the fractal: shell k sits at flat radius FLAT_BASE_RADIUS·φᵏ and
+	 * holds 144·φ²ᵏ cells. When a shell fills, the next ring begins —
+	 * recursion without end, always more flat plane left to fill.
 	 */
 	function shellForIndex(index) {
 		var shell = 0;
 		var start = 0;
-		var capacity = LAWS.SHELL_SEED_CAPACITY;
+		var capacity = shellCapacity(0);
 		while (index >= start + capacity) {
 			start += capacity;
 			shell += 1;
-			capacity = Math.round(LAWS.SHELL_SEED_CAPACITY * Math.pow(LAWS.PHI * LAWS.PHI, shell));
+			capacity = shellCapacity(shell);
 		}
+		return { shell: shell, localIndex: index - start, capacity: capacity };
+	}
+
+	/**
+	 * Inverse stereographic projection — the exact inverse of
+	 * P(x,y,z) = (x/(1-z), y/(1-z)). Takes a point on the infinite flat
+	 * plane and returns where it lands on the unit sphere. This is the
+	 * entire trick: the tiling math below never leaves the flat plane;
+	 * only this one conformal map bends it into the illusion of a globe.
+	 * The return also carries the local conformal scale factor 2/(d+1),
+	 * which is exactly how much smaller a flat shape of fixed size
+	 * appears once projected here — real shrinkage, not a fudge.
+	 */
+	function inverseStereographic(x, y) {
+		var d = x * x + y * y;
+		var denom = d + 1;
 		return {
-			shell: shell,
-			localIndex: index - start,
-			capacity: capacity,
-			radius: LAWS.SHELL_BASE_RADIUS * Math.pow(LAWS.PHI, shell)
+			point: new THREE.Vector3(2 * x / denom, 2 * y / denom, (d - 1) / denom),
+			scale: 2 / denom
 		};
 	}
 
-	/** Where a soul with a given global index lives on the membrane. */
-	function membranePosition(index) {
-		var s = shellForIndex(index);
-		return fibonacciPosition(s.localIndex, s.capacity, s.radius);
+	/** A cell's coordinate on the flat plane, before projection. */
+	function cellFlatCoord(shell, localIndex) {
+		// A tiny deterministic wobble keeps a shell's ring from reading as
+		// a perfect, mechanical circle, without introducing randomness —
+		// every visitor's browser must compute the exact same layout.
+		var wobble = 1 + 0.04 * Math.sin(localIndex * 2.399963);
+		var r = shellFlatRadius(shell) * wobble;
+		var theta = LAWS.GOLDEN_ANGLE * localIndex;
+		return { x: r * Math.cos(theta), y: r * Math.sin(theta) };
+	}
+
+	/** Where a cell actually renders: sphere position, outward normal, scale. */
+	function cellSpherePoint(shell, localIndex) {
+		var flat = cellFlatCoord(shell, localIndex);
+		var proj = inverseStereographic(flat.x, flat.y);
+		var normal = proj.point; // already unit length — a property of this projection
+		return {
+			position: normal.clone().multiplyScalar(LAWS.DISPLAY_RADIUS),
+			normal: normal,
+			scale: proj.scale
+		};
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Membrane tissue — every cell rendered as one small tile in the
+	 * tangent plane at its projected point, sized by the projection's own
+	 * conformal scale factor. All blank cells across all active shells are
+	 * merged into a single BufferGeometry (one draw call, however many
+	 * thousand cells exist) — only claimed cells get individual meshes.
+	 * ------------------------------------------------------------------ */
+	var MAX_BLANK_SHELL = 9; // safety cap so a runaway population can't stall the main thread
+	var shellTileSizeCache = {};
+
+	/**
+	 * A tile's world-space half-size, grounded in reality rather than
+	 * assumed: measure the actual distance between two neighboring cells
+	 * in this shell (after projection) and size tiles to roughly fill
+	 * that gap. This is what makes cells read as an interlocking mosaic
+	 * instead of a blurred ring near the genesis pole, and shrink
+	 * correctly on their own near the far boundary — no separate
+	 * conformal-factor bookkeeping required.
+	 */
+	function shellTileHalfSize(shell) {
+		if (shellTileSizeCache[shell] !== undefined) { return shellTileSizeCache[shell]; }
+		var a = cellSpherePoint(shell, 0).position;
+		var b = cellSpherePoint(shell, 1).position;
+		var size = Math.max(0.04, a.distanceTo(b) * 0.42);
+		shellTileSizeCache[shell] = size;
+		return size;
+	}
+
+	var TILE_UVS = [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]; // matches the a,b,c,a,c,e winding below
+
+	function appendTileQuad(positions, normals, uvs, offset, point, normal, halfSize) {
+		var uvOffset = (offset / 3) * 2;
+		var up = Math.abs(normal.y) < 0.99 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+		var tangentU = new THREE.Vector3().crossVectors(up, normal).normalize().multiplyScalar(halfSize);
+		var tangentV = new THREE.Vector3().crossVectors(normal, tangentU).normalize().multiplyScalar(halfSize);
+		var a = point.clone().sub(tangentU).sub(tangentV);
+		var b = point.clone().add(tangentU).sub(tangentV);
+		var c = point.clone().add(tangentU).add(tangentV);
+		var e = point.clone().sub(tangentU).add(tangentV);
+		var verts = [a, b, c, a, c, e];
+		for (var i = 0; i < 6; i++) {
+			positions[offset + i * 3] = verts[i].x;
+			positions[offset + i * 3 + 1] = verts[i].y;
+			positions[offset + i * 3 + 2] = verts[i].z;
+			normals[offset + i * 3] = normal.x;
+			normals[offset + i * 3 + 1] = normal.y;
+			normals[offset + i * 3 + 2] = normal.z;
+			uvs[uvOffset + i * 2] = TILE_UVS[i * 2];
+			uvs[uvOffset + i * 2 + 1] = TILE_UVS[i * 2 + 1];
+		}
+		return offset + 18;
+	}
+
+	function buildBlankTileGeometry(maxShell) {
+		maxShell = Math.min(maxShell, MAX_BLANK_SHELL);
+		var totalCells = 0;
+		var k;
+		for (k = 0; k <= maxShell; k++) { totalCells += shellCapacity(k); }
+
+		var positions = new Float32Array(totalCells * 18);
+		var normals = new Float32Array(totalCells * 18);
+		var uvs = new Float32Array(totalCells * 12);
+		var offset = 0;
+
+		for (k = 0; k <= maxShell; k++) {
+			var capacity = shellCapacity(k);
+			var halfSize = shellTileHalfSize(k);
+			for (var j = 0; j < capacity; j++) {
+				var cell = cellSpherePoint(k, j);
+				offset = appendTileQuad(positions, normals, uvs, offset, cell.position, cell.normal, halfSize);
+			}
+		}
+
+		var geo = new THREE.BufferGeometry();
+		geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+		geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+		geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+		return geo;
+	}
+
+	/** Dormant tissue: translucent, muted, undifferentiated — until claimed. */
+	function makeBlankCellMaterial() {
+		var tex = makeTexture('membraneCell', '#1b2438', '#3d5978');
+		return new THREE.MeshStandardMaterial({
+			color: 0x28324a,
+			map: tex,
+			transparent: true,
+			opacity: 0.5,
+			roughness: 0.8,
+			metalness: 0.05,
+			emissive: 0x14202f,
+			emissiveIntensity: 0.25
+		});
 	}
 
 	/* ==================================================================== *
@@ -384,7 +555,7 @@
 		raycaster: null, pointer: null, gltfLoader: null,
 
 		orb: null, orbLight: null, seed: null, seedParts: {}, nucleus: null,
-		membraneGroup: null, membraneShell: null, membraneHeart: null, stars: null,
+		membraneGroup: null, membraneShell: null, membraneHeart: null, blankMaterial: null, stars: null,
 		particles: null, particleVelocities: null,
 
 		userChoices: {
@@ -977,7 +1148,9 @@
 			btn.disabled = true;
 
 			var index = this.membraneData.count || 0;
-			var pos = membranePosition(index);
+			var s = shellForIndex(index);
+			var cell = cellSpherePoint(s.shell, s.localIndex);
+			cell.shell = s.shell;
 
 			var payload = {
 				visitor_id: this.visitor.id,
@@ -990,7 +1163,7 @@
 				transparency: this.userChoices.transparency,
 				texture_key: this.userChoices.texture_key,
 				instrument: this.userChoices.instrument,
-				position: { x: pos.x, y: pos.y, z: pos.z }
+				position: { x: cell.position.x, y: cell.position.y, z: cell.position.z }
 			};
 
 			api('/nexus', 'POST', payload).then(function (res) {
@@ -998,7 +1171,7 @@
 				self.visitor.nexuses.push(res.id);
 				Memory.save();
 				self.el['mn-tool'].classList.add('mn-hidden');
-				self.travelToMembrane(pos, res);
+				self.travelToMembrane(cell, res);
 			}).catch(function (err) {
 				btn.disabled = false;
 				self.state = 'customize';
@@ -1007,10 +1180,12 @@
 			});
 		},
 
-		travelToMembrane: function (targetPos, result) {
+		travelToMembrane: function (cell, result) {
 			var self = this;
 			var d = REDUCED_MOTION ? 0.3 : 1;
-			var viewDist = shellForIndex(Math.max(0, (this.membraneData.count || 1) - 1)).radius * 2.2;
+			var viewDist = LAWS.DISPLAY_RADIUS * 2.2;
+			var targetPos = cell.position;
+			var targetScale = (shellTileHalfSize(cell.shell) * 1.3) / 0.55;
 
 			this.buildMembrane(function () {
 				var tl = gsap.timeline({
@@ -1022,16 +1197,17 @@
 				// The membrane fades in around us…
 				self.membraneGroup.visible = true;
 				tl.to(self.camera.position, { z: viewDist, y: viewDist * 0.15, duration: 2 * d, ease: 'power2.inOut' })
-					// …and the newborn Nexus flies home.
+					// …and the newborn Nexus flies home, into its own cell.
 					.to(self.nucleus.position, { x: targetPos.x, y: targetPos.y, z: targetPos.z, duration: 2.2 * d, ease: 'power3.inOut' }, '<0.3')
-					.to(self.nucleus.scale, { x: 0.45, y: 0.45, z: 0.45, duration: 2.2 * d, ease: 'power2.inOut' }, '<')
+					.to(self.nucleus.scale, { x: targetScale, y: targetScale, z: targetScale, duration: 2.2 * d, ease: 'power2.inOut' }, '<')
 					.to(self.nucleus.rotation, { y: '+=9.42', duration: 2.2 * d, ease: 'power2.inOut' }, '<')
 					.add(function () {
+						self.nucleus.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cell.normal);
 						self.spawnParticles(new THREE.Color(self.userChoices.color_primary).getHex(), 300, 0.2, targetPos);
 						Audio.arpeggio(self.userChoices.color_primary);
 					})
-					// The organism breathes in its newest cell — the membrane expands.
-					.to(self.membraneGroup.scale, { x: 1.04, y: 1.04, z: 1.04, duration: 0.8 * d, yoyo: true, repeat: 1, ease: 'sine.inOut' });
+					// The organism differentiates one more cell — a ripple across the tissue.
+					.to(self.membraneGroup.scale, { x: 1.02, y: 1.02, z: 1.02, duration: 0.8 * d, yoyo: true, repeat: 1, ease: 'sine.inOut' });
 			});
 		},
 
@@ -1049,9 +1225,9 @@
 		enterMembraneView: function () {
 			this.state = 'membrane';
 			this.el['mn-celebration'].classList.add('mn-hidden');
-			var viewDist = shellForIndex(Math.max(0, (this.membraneData.count || 1) - 1)).radius * 2.8;
+			var viewDist = LAWS.DISPLAY_RADIUS * 2.8;
 			gsap.to(this.camera.position, { z: viewDist, y: viewDist * 0.24, duration: REDUCED_MOTION ? 0.3 : 2, ease: 'power2.inOut' });
-			this.announce('You are drifting around the membrane. Every light is a soul.');
+			this.announce('You are drifting around the membrane. Every cell is either dormant tissue or a soul who arrived.');
 		},
 
 		/* -------------------------------------------- the membrane ----- */
@@ -1076,43 +1252,36 @@
 			var count = Math.max(data.nexuses.length, 1);
 			var outermost = shellForIndex(count - 1);
 			var self = this;
+			// One ring of visible blank tissue always waits beyond the
+			// frontier — the organism is always already making room.
+			var maxBlankShell = outermost.shell + 1;
 
-			// One translucent skin per active shell of the fractal — the
-			// visible record of every era of growth. GLB skin replaces the
-			// outermost when it loads.
-			var shells = [];
-			for (var k = 0; k <= outermost.shell; k++) {
-				var shellRadius = LAWS.SHELL_BASE_RADIUS * Math.pow(LAWS.PHI, k) * 1.15;
-				var shellMat = new THREE.MeshPhysicalMaterial({
-					color: 0x223344, transparent: true, opacity: 0.12 / (k + 1),
-					roughness: 0.9, metalness: 0, side: THREE.BackSide,
-					emissive: 0x112233, emissiveIntensity: 0.4
-				});
-				var skin = new THREE.Mesh(new THREE.SphereGeometry(shellRadius, 48, 32), shellMat);
-				this.membraneGroup.add(skin);
-				shells.push(skin);
-			}
-			this.membraneShell = shells[shells.length - 1];
+			// The membrane tissue itself: every cell that could exist at this
+			// stage of growth, in one merged mesh (a single draw call no
+			// matter how many thousand cells are dormant). See THE LAWS.
+			this.blankMaterial = makeBlankCellMaterial();
+			var blankMesh = new THREE.Mesh(buildBlankTileGeometry(maxBlankShell), this.blankMaterial);
+			this.membraneGroup.add(blankMesh);
+			this.membraneShell = blankMesh;
 
 			if (this.gltfLoader) {
 				this.gltfLoader.load(ASSETS.membrane, function (gltf) {
 					var obj = gltf.scene;
-					normalizeScale(obj, outermost.radius * 2.3);
+					normalizeScale(obj, LAWS.DISPLAY_RADIUS * 2.3);
 					obj.traverse(function (o) {
 						if (o.isMesh) {
 							o.material.transparent = true;
-							o.material.opacity = 0.15;
+							o.material.opacity = 0.1;
 						}
 					});
 					self.membraneGroup.add(obj);
-					self.membraneShell.visible = false;
 				}, undefined, function () {});
 
 				// The heart of the organism: the Mundus Novus globe, turning
-				// slowly at the center of every shell.
+				// slowly at the genesis pole the whole tissue grows from.
 				this.gltfLoader.load(ASSETS.globe, function (gltf) {
 					var obj = gltf.scene;
-					normalizeScale(obj, LAWS.SHELL_BASE_RADIUS * 0.55);
+					normalizeScale(obj, LAWS.DISPLAY_RADIUS * 0.28);
 					obj.userData.isHeart = true;
 					obj.userData.baseScale = obj.scale.x;
 					self.membraneGroup.add(obj);
@@ -1123,7 +1292,7 @@
 
 			// Procedural heart until (or in case) the globe arrives.
 			var heart = new THREE.Mesh(
-				new THREE.IcosahedronGeometry(LAWS.SHELL_BASE_RADIUS * 0.22, 2),
+				new THREE.IcosahedronGeometry(LAWS.DISPLAY_RADIUS * 0.12, 2),
 				new THREE.MeshPhysicalMaterial({
 					color: 0x4ECDC4, emissive: 0x4ECDC4, emissiveIntensity: 0.7,
 					roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.9
@@ -1133,11 +1302,16 @@
 			heart.userData.baseScale = 1;
 			this.membraneHeart = heart;
 			this.membraneGroup.add(heart);
-			this.membraneGroup.add(new THREE.PointLight(0x4ECDC4, 1.1, outermost.radius * 3));
+			this.membraneGroup.add(new THREE.PointLight(0x4ECDC4, 1.1, LAWS.DISPLAY_RADIUS * 3));
 
-			// Every soul, placed by the Law of Growth.
+			// Every soul: a cell that has differentiated. Position is never
+			// trusted from storage — it is always recomputed from the index,
+			// so every visitor's browser renders the identical membrane.
 			var geo = new THREE.OctahedronGeometry(0.55, 0);
 			data.nexuses.forEach(function (nx, i) {
+				var globalIndex = nx.membrane_index != null ? nx.membrane_index : i;
+				var s = shellForIndex(globalIndex);
+				var cell = cellSpherePoint(s.shell, s.localIndex);
 				var mat = new THREE.MeshPhysicalMaterial({
 					color: new THREE.Color(nx.color_primary || '#6C5CE7'),
 					emissive: new THREE.Color(nx.color_secondary || nx.color_primary || '#00B894'),
@@ -1148,10 +1322,10 @@
 					opacity: 1 - (nx.transparency || 0)
 				});
 				var mesh = new THREE.Mesh(geo, mat);
-				var p = nx.position && (nx.position.x || nx.position.y || nx.position.z)
-					? new THREE.Vector3(nx.position.x, nx.position.y, nx.position.z)
-					: membranePosition(nx.membrane_index != null ? nx.membrane_index : i);
-				mesh.position.copy(p);
+				mesh.position.copy(cell.position);
+				mesh.userData.baseScale = (shellTileHalfSize(s.shell) * 1.3) / 0.55;
+				mesh.scale.setScalar(mesh.userData.baseScale);
+				mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), cell.normal);
 				mesh.userData.phase = Math.random() * Math.PI * 2;
 				self.membraneGroup.add(mesh);
 			});
@@ -1218,9 +1392,13 @@
 			}
 
 			if (this.membraneGroup && this.membraneGroup.visible) {
+				// The camera rises off-axis during travel/explore tweens;
+				// keep it aimed at the organism's center every frame.
+				this.camera.lookAt(0, 0, 0);
 				this.membraneGroup.rotation.y += 0.0008;
 				var pulse = 1 + (breathe - 1) * 0.3;
 				if (this.membraneShell) { this.membraneShell.scale.setScalar(pulse); }
+				if (this.blankMaterial) { this.blankMaterial.emissiveIntensity = 0.2 + Math.sin(2 * Math.PI * LAWS.BREATH_HZ * t) * 0.08; }
 				if (this.membraneHeart) {
 					this.membraneHeart.rotation.y -= 0.0016;
 					this.membraneHeart.scale.setScalar((this.membraneHeart.userData.baseScale || 1) * breathe);
@@ -1228,7 +1406,8 @@
 				this.membraneGroup.children.forEach(function (child) {
 					if (child.isMesh && child.userData.phase !== undefined) {
 						child.rotation.y += 0.01;
-						child.scale.setScalar(1 + Math.sin(t * 1.6 + child.userData.phase) * 0.12);
+						var base = child.userData.baseScale || 1;
+						child.scale.setScalar(base * (1 + Math.sin(t * 1.6 + child.userData.phase) * 0.12));
 					}
 				});
 			}
